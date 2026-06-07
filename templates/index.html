@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcripteur Audio</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=9" />
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-brand">
+    <span class="brand-icon">♪</span>
+    <span class="brand-name">Transcripteur <span class="brand-accent">Audio</span></span>
+  </div>
+  <div class="header-actions">
+    <button class="btn-icon-header" id="btnTheme" title="Mode sombre" aria-label="Basculer le thème">◐</button>
+    <button class="btn-icon-header" id="btnSettings" title="Paramètres">⚙</button>
+  </div>
+</header>
+
+<main class="app-main">
+
+  <!-- ── ÉTAPE 1 ──────────────────────────────────────────────────────────── -->
+  <section class="card" id="cardUpload">
+    <div class="card-step">1</div>
+    <div class="card-body">
+      <h2 class="card-title">Déposer un fichier audio</h2>
+      <p class="card-subtitle">MP3, WAV, OGG, M4A, FLAC, MP4…</p>
+
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">♪</div>
+        <p class="drop-label">Glissez votre fichier ici</p>
+        <p class="drop-hint">ou cliquez pour parcourir</p>
+        <input type="file" id="fileInput"
+               accept=".mp3,.wav,.ogg,.m4a,.flac,.opus,.mp4,.webm,.mkv,.aac" hidden />
+      </div>
+
+      <div class="file-info hidden" id="fileInfo">
+        <span class="file-icon">♪</span>
+        <span class="file-name" id="fileName"></span>
+        <span class="file-size" id="fileSize"></span>
+        <button class="btn-clear" id="btnClearFile">✕</button>
+      </div>
+
+      <div class="upload-controls">
+        <label class="select-label">
+          Modèle Whisper
+          <select id="selectWhisperModel" class="select-input">
+            <option value="tiny">tiny — ultra rapide</option>
+            <option value="base">base — rapide</option>
+            <option value="small" selected>small — équilibré</option>
+            <option value="medium">medium — précis</option>
+            <option value="large-v2">large-v2 — très précis</option>
+            <option value="large-v3">large-v3 — le meilleur</option>
+          </select>
+        </label>
+
+        <label class="select-label">
+          Locuteurs
+          <select id="selectSpeakers" class="select-input">
+            <option value="0">Auto-détect</option>
+            <option value="1">1 seul</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5+</option>
+          </select>
+        </label>
+
+        <button class="btn-primary" id="btnTranscribe" disabled>
+          <span class="btn-label">Transcrire</span>
+          <span class="btn-spinner hidden" id="spinnerTranscribe"></span>
+        </button>
+      </div>
+
+      <div class="progress-wrap hidden" id="progressWrap">
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span class="progress-pct" id="progressPct">0%</span>
+      </div>
+      <div class="status-msg hidden" id="statusMsg"></div>
+    </div>
+  </section>
+
+  <!-- ── ÉTAPE 2 ──────────────────────────────────────────────────────────── -->
+  <section class="card card-locked" id="cardTranscript">
+    <div class="card-step">2</div>
+    <div class="card-body">
+      <div class="card-title-row">
+        <h2 class="card-title">Transcription</h2>
+        <div class="transcript-meta hidden" id="transcriptMeta">
+          <span id="metaLang"></span>
+          <span id="metaDuration"></span>
+          <span id="metaWords"></span>
+          <span id="metaSpeakers" class="hidden"></span>
+        </div>
+      </div>
+      <p class="card-subtitle">Vérifiez la transcription, assignez les noms des personnes, puis clarifiez via le chat avant le rapport.</p>
+
+      <div class="speaker-panel hidden" id="speakerPanel">
+        <div class="speaker-panel-title">Noms des personnes (optionnel)</div>
+        <div class="speaker-grid" id="speakerGrid"></div>
+      </div>
+
+      <div class="transcript-editor" id="transcriptEditor">
+        <div class="line-gutter" id="lineGutter">1</div>
+        <textarea id="transcriptArea" class="transcript-area"
+                  placeholder="La transcription apparaîtra ici…" spellcheck="true"></textarea>
+      </div>
+
+      <input type="text" id="instructionsInput" class="instructions-input"
+             placeholder="Instructions spéciales (optionnel) — ex : « Insiste sur les décisions budgétaires »" />
+
+      <div class="card-actions">
+        <button class="btn-primary" id="btnGenerate" disabled>
+          <span class="btn-label">Générer le compte rendu</span>
+          <span class="btn-spinner hidden" id="spinnerGenerate"></span>
+        </button>
+        <button class="btn-secondary" id="btnDetectSpeakers" disabled
+                title="L'IA analyse la transcription et identifie les locuteurs (A, B, C…)">
+          <span class="btn-label">🔍 Détecter les locuteurs</span>
+          <span class="btn-spinner hidden" id="spinnerDetect"></span>
+        </button>
+      </div>
+
+      <div class="speaker-detect-panel hidden" id="speakerDetectPanel">
+        <div class="speaker-detect-header">
+          <span class="speaker-detect-title">🤖 Transcription annotée par l'IA</span>
+          <div class="speaker-detect-actions">
+            <button class="btn-secondary" id="btnApplySpeakers"
+                    title="Remplacer la transcription principale par cette version annotée">
+              ↑ Appliquer
+            </button>
+            <button class="btn-ghost" id="btnCloseSpeakers">✕</button>
+          </div>
+        </div>
+        <textarea id="speakerDetectArea" class="transcript-area"
+                  placeholder="Analyse en cours…" readonly></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ÉTAPE 3 ──────────────────────────────────────────────────────────── -->
+  <section class="card card-locked" id="cardChat">
+    <div class="card-step">3</div>
+    <div class="card-body">
+      <div class="card-title-row">
+        <h2 class="card-title">Chat de clarification</h2>
+        <button class="btn-ghost" id="btnClearChat">Vider</button>
+      </div>
+      <p class="card-subtitle">Posez des questions sur la transcription pour mieux comprendre avant de générer le compte rendu.</p>
+
+      <div class="chat-box" id="chatBox">
+        <div class="chat-empty" id="chatEmpty">Aucune question pour le moment.</div>
+      </div>
+
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" class="instructions-input"
+               placeholder="Question ou correction — ex : Remplace « Sasha » par « Alexandre »" />
+        <button class="btn-secondary" id="btnSendChat">
+          <span class="btn-label">Envoyer</span>
+          <span class="btn-spinner hidden" id="spinnerChat"></span>
+        </button>
+        <button class="btn-fix" id="btnFixTranscript"
+                title="Appliquer une correction au texte de la transcription">
+          <span class="btn-label">✏ Corriger</span>
+          <span class="btn-spinner hidden" id="spinnerFix"></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ÉTAPE 4 ──────────────────────────────────────────────────────────── -->
+  <section class="card card-locked" id="cardResult">
+    <div class="card-step">4</div>
+    <div class="card-body">
+      <div class="card-title-row">
+        <h2 class="card-title">Compte rendu</h2>
+        <div class="result-actions hidden" id="resultActions">
+          <button class="btn-secondary" id="btnCopy">Copier</button>
+          <button class="btn-secondary" id="btnExportPdf">
+            <span class="btn-label">Exporter PDF</span>
+            <span class="btn-spinner hidden" id="spinnerPdf"></span>
+          </button>
+          <button class="btn-ghost" id="btnRegenerate">↺ Régénérer</button>
+        </div>
+      </div>
+      <div class="progress-wrap hidden" id="genProgressWrap" style="margin-top:14px;margin-bottom:4px">
+        <div class="progress-bar indeterminate" id="genProgressBar">
+          <div class="progress-fill"></div>
+        </div>
+        <span class="progress-pct" id="genProgressLabel" style="opacity:0">…</span>
+      </div>
+      <div class="result-area" id="resultArea">
+        <div class="result-placeholder">Le compte rendu apparaîtra ici…</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══ MODAL PARAMÈTRES ════════════════════════════════════════════════════ -->
+<div class="modal-overlay hidden" id="settingsOverlay">
+  <div class="modal">
+    <h3>Paramètres</h3>
+
+    <!-- Statut Ollama -->
+    <div class="ollama-status-bar" id="ollamaBar">
+      <span class="ollama-dot" id="ollamaDot"></span>
+      <span id="ollamaLabel">Ollama — vérification…</span>
+      <button class="btn-ghost" id="btnRefreshOllama" style="margin-left:auto">
+        <span id="iconRefresh">↻</span>
+        <span class="btn-spinner hidden" id="spinnerRefresh"></span>
+      </button>
+    </div>
+
+    <!-- Modèles installés -->
+    <div class="settings-section">
+      <div class="settings-label">Modèle actif</div>
+      <div class="model-chips" id="modelChips">
+        <span class="chip-empty">Aucun modèle trouvé</span>
+      </div>
+      <p class="settings-note" id="activeModelNote">Cliquez sur un modèle pour le sélectionner.</p>
+    </div>
+
+    <!-- Télécharger un modèle -->
+    <div class="settings-section">
+      <div class="settings-label">Télécharger un modèle</div>
+      <div class="dl-bar">
+        <input type="text" id="dlModelInput" class="settings-input"
+               placeholder="ex : gemma4:e4b" autocomplete="off" />
+        <button class="btn-secondary" id="btnDlModel">↓ Télécharger</button>
+      </div>
+      <div class="dl-suggestions">
+        <button class="btn-suggestion" data-model="gemma3:4b">gemma3:4b</button>
+        <button class="btn-suggestion" data-model="llama3.2:3b">llama3.2:3b</button>
+        <button class="btn-suggestion" data-model="mistral:7b">mistral:7b</button>
+        <button class="btn-suggestion" data-model="phi3:mini">phi3:mini</button>
+      </div>
+      <div class="dl-progress hidden" id="dlProgress">
+        <div class="mini-progress"><div class="mini-fill" id="dlFill"></div></div>
+        <span class="dl-status" id="dlStatus"></span>
+      </div>
+    </div>
+
+    <!-- Langue -->
+    <div class="settings-section">
+      <div class="settings-label">Langue de transcription</div>
+      <select id="settingLanguage" class="settings-input">
+        <option value="fr">Français</option>
+        <option value="en">Anglais</option>
+        <option value="es">Espagnol</option>
+        <option value="de">Allemand</option>
+        <option value="it">Italien</option>
+        <option value="pt">Portugais</option>
+        <option value="auto">Détection automatique</option>
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="btnCancelSettings">Fermer</button>
+      <button class="btn-primary" id="btnSaveSettings">
+        <span class="btn-label">Enregistrer</span>
+        <span class="btn-spinner hidden" id="spinnerSave"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+<script src="/static/js/app.js?v=8"></script>
+</body>
+</html>
